@@ -64,6 +64,7 @@
   border-right: 1px solid var(--border);
   margin-right: 2px;
   flex-shrink: 0;
+  touch-action: none;
 }
 .float-hud__sep {
   width: 1px;
@@ -131,11 +132,6 @@
 .hud-pin-btn.hud-pin-btn--on:hover {
   color: var(--accent);
 }
-@media (max-width: 640px) and (orientation: portrait) {
-  #hud .float-hud__handle {
-    display: none;
-  }
-}
 .float-hud [data-tip]::after {
   top: auto;
   bottom: calc(100% + 8px);
@@ -159,10 +155,21 @@
   }
 }
 @media (pointer: coarse) {
+  .float-hud__handle {
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 8px 0 12px;
+  }
+
   .hud-pin-btn,
   .hud-drag-handle {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+  }
+
+  #hud .float-hud__handle {
+    display: inline-flex;
   }
 }
 .float-hud.sr-hud {

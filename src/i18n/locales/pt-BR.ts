@@ -399,6 +399,8 @@ const ptBR: Messages = {
   'learn.pa.summary.cancel': 'Cancelar',
   'learn.pa.summary.continue': 'Continuar praticando',
   'learn.pa.summary.done': 'Concluir',
+  'learn.pa.summary.replay': 'Repetir',
+  'learn.pa.startCountdownBody': 'A prática começa em {seconds}s. Prepare as mãos.',
   'learn.pa.prompt.startTitle': 'Escolha como iniciar esta passada',
   'learn.pa.prompt.startSubtitle': 'Selecione um modo guiado antes de começar o play-along.',
   'learn.pa.prompt.replayTitle': 'Escolha como iniciar o próximo loop',

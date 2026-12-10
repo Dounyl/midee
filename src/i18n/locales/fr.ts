@@ -412,6 +412,8 @@ const fr: Messages = {
   'learn.pa.summary.cancel': 'Annuler',
   'learn.pa.summary.continue': "Continuer l'exercice",
   'learn.pa.summary.done': 'Terminer',
+  'learn.pa.summary.replay': 'Rejouer',
+  'learn.pa.startCountdownBody': 'La pratique démarre dans {seconds}s. Préparez vos mains.',
   'learn.pa.prompt.startTitle': 'Choisir comment commencer ce passage',
   'learn.pa.prompt.startSubtitle': 'Sélectionnez un mode guidé avant de lancer le play-along.',
   'learn.pa.prompt.replayTitle': 'Choisir comment relancer la boucle',

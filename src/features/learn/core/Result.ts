@@ -13,6 +13,7 @@ export interface WeakSpot {
 export interface PlayAlongExerciseSummary {
   kind: 'play-along'
   completionTarget: 'song-end' | 'loop-end'
+  guidedMode: 'demo' | 'practice'
   perfect: number
   good: number
   errors: number

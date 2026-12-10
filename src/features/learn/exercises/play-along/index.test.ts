@@ -6,21 +6,39 @@ vi.mock('tone', () => ({
   getContext: () => ({ lookAhead: 0 }),
 }))
 
-const { engineInstances } = vi.hoisted(() => ({
-  engineInstances: [] as Array<{
-    togglePlay: ReturnType<typeof vi.fn>
-    onNoteOn: ReturnType<typeof vi.fn>
-    opts: { onSegmentComplete?: (target: 'song-end' | 'loop-end') => void }
-    state: {
-      guidedMode: string
-      perfect: number
-      good: number
-      errors: number
-      heldTicks: number
-      cleanPasses: number
-      loopRegion: { start: number; end: number } | null
+const { countdownDismiss, countdownOptionsRef, countdownShow, engineInstances } = vi.hoisted(
+  () => ({
+    countdownDismiss: vi.fn(),
+    countdownOptionsRef: {
+      current: null as null | { seconds?: number; onComplete: () => void },
+    },
+    countdownShow: vi.fn(),
+    engineInstances: [] as Array<{
+      play: ReturnType<typeof vi.fn>
+      togglePlay: ReturnType<typeof vi.fn>
+      onNoteOn: ReturnType<typeof vi.fn>
+      opts: { onSegmentComplete?: (target: 'song-end' | 'loop-end') => void }
+      state: {
+        guidedMode: string
+        perfect: number
+        good: number
+        errors: number
+        heldTicks: number
+        cleanPasses: number
+        loopRegion: { start: number; end: number } | null
+      }
+    }>,
+  }),
+)
+
+vi.mock('./PlayAlongStartCountdown', () => ({
+  createPlayAlongStartCountdown: (opts: { seconds?: number; onComplete: () => void }) => {
+    countdownOptionsRef.current = opts
+    return {
+      show: countdownShow,
+      dismiss: countdownDismiss,
     }
-  }>,
+  },
 }))
 
 vi.mock('./engine', () => ({
@@ -141,7 +159,11 @@ function makeContext(): ExerciseContext {
 describe('PlayAlongExercise keyboard shortcuts', () => {
   beforeEach(() => {
     engineInstances.length = 0
+    countdownDismiss.mockReset()
+    countdownOptionsRef.current = null
+    countdownShow.mockReset()
     document.body.innerHTML = ''
+    localStorage.clear()
   })
 
   it('toggles playback with Space even when a range input has focus', () => {
@@ -189,6 +211,7 @@ describe('PlayAlongExercise keyboard shortcuts', () => {
       summary: {
         kind: 'play-along',
         completionTarget: 'song-end',
+        guidedMode: 'demo',
         perfect: 0,
         good: 0,
         errors: 0,
@@ -201,7 +224,7 @@ describe('PlayAlongExercise keyboard shortcuts', () => {
     exercise.stop()
   })
 
-  it('fires enlarged success feedback only for advanced notes in practice mode', () => {
+  it('does not add a special success burst when practice notes are accepted', () => {
     const ctx = makeContext()
     ctx.learnState.setState('loadedMidi', {
       name: 'practice.mid',
@@ -243,9 +266,9 @@ describe('PlayAlongExercise keyboard shortcuts', () => {
     exercise.onNoteOn?.({ pitch: 60, velocity: 1, clockTime: 2.2, source: 'midi' })
 
     expect(ctx.log.hit).toHaveBeenCalledWith(60)
-    expect(ctx.overlay.pulseTargetZone).toHaveBeenCalled()
-    expect(ctx.services.renderer.burstParticleAt).toHaveBeenCalledWith(60, { force: true })
-    expect(ctx.overlay.practiceSuccessBurst).toHaveBeenCalled()
+    expect(ctx.overlay.pulseTargetZone).not.toHaveBeenCalled()
+    expect(ctx.services.renderer.burstParticleAt).not.toHaveBeenCalled()
+    expect(ctx.overlay.practiceSuccessBurst).not.toHaveBeenCalled()
 
     ;(ctx.overlay.pulseTargetZone as ReturnType<typeof vi.fn>).mockClear()
     ;(ctx.overlay.practiceSuccessBurst as ReturnType<typeof vi.fn>).mockClear()
@@ -259,6 +282,37 @@ describe('PlayAlongExercise keyboard shortcuts', () => {
     expect(ctx.overlay.pulseTargetZone).not.toHaveBeenCalled()
     expect(ctx.services.renderer.burstParticleAt).not.toHaveBeenCalled()
     expect(ctx.overlay.practiceSuccessBurst).not.toHaveBeenCalled()
+
+    exercise.stop()
+  })
+
+  it('shows a 5 second countdown before autoplaying guided practice', () => {
+    localStorage.setItem(
+      'midee.learn.playAlong.state.v1',
+      JSON.stringify({
+        prefs: {
+          waitEnabled: true,
+          tempoRampEnabled: false,
+          speedPct: 100,
+          hand: 'both',
+          guidedMode: 'practice',
+        },
+      }),
+    )
+    const ctx = makeContext()
+    const exercise = playAlongDescriptor.factory(ctx)
+
+    exercise.start()
+
+    const engine = engineInstances[0]
+    expect(engine).toBeDefined()
+    expect(engine?.play).not.toHaveBeenCalled()
+    expect(countdownShow).toHaveBeenCalledOnce()
+    expect(countdownOptionsRef.current?.seconds).toBe(5)
+
+    countdownOptionsRef.current?.onComplete()
+
+    expect(engine?.play).toHaveBeenCalledOnce()
 
     exercise.stop()
   })

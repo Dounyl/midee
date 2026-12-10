@@ -437,6 +437,8 @@ export const en = {
   'learn.pa.summary.cancel': 'Cancel',
   'learn.pa.summary.continue': 'Continue practicing',
   'learn.pa.summary.done': 'Done',
+  'learn.pa.summary.replay': 'Replay',
+  'learn.pa.startCountdownBody': 'Practice starts in {seconds}s. Get your hands ready.',
   'learn.pa.prompt.startTitle': 'Choose how to begin this pass',
   'learn.pa.prompt.startSubtitle': 'Pick a guided mode before play-along starts.',
   'learn.pa.prompt.replayTitle': 'Choose how to start the next loop',

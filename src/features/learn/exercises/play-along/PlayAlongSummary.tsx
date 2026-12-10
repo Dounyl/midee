@@ -21,6 +21,8 @@ function PlayAlongSummaryView(props: ViewProps) {
   const accuracyPct = Math.round(props.result.accuracy * 100)
   const hits = props.summary.perfect + props.summary.good
   const isLoopSummary = props.summary.completionTarget === 'loop-end'
+  const showPracticeActionsOnly = props.summary.guidedMode === 'practice'
+  const showMetrics = !showPracticeActionsOnly
   const loopSeconds = props.summary.loopRegion
     ? (props.summary.loopRegion.end - props.summary.loopRegion.start).toFixed(1)
     : null
@@ -45,48 +47,57 @@ function PlayAlongSummaryView(props: ViewProps) {
         class={styles.playAlongSummaryCard}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="play-along-summary-title"
+        aria-label={showPracticeActionsOnly ? t('learn.pa.summary.songTitle') : undefined}
+        aria-labelledby={showPracticeActionsOnly ? undefined : 'play-along-summary-title'}
       >
-        <header class={styles.playAlongSummaryHeader}>
-          <div>
-            <p class={styles.playAlongSummaryEyebrow}>
-              {isLoopSummary ? t('learn.pa.summary.loopTitle') : t('learn.pa.summary.songTitle')}
-            </p>
-            <h2 id="play-along-summary-title" class={styles.playAlongSummaryTitle}>
-              {isLoopSummary && loopSeconds
-                ? t('learn.pa.summary.loopSubtitle', { seconds: loopSeconds })
-                : t('learn.pa.summary.songSubtitle')}
-            </h2>
-          </div>
-          {props.streakExtended ? (
-            <span class={styles.playAlongSummaryStreak}>{t('learn.summary.streakBump')}</span>
-          ) : null}
-        </header>
+        {showPracticeActionsOnly ? null : (
+          <header class={styles.playAlongSummaryHeader}>
+            <div>
+              <p class={styles.playAlongSummaryEyebrow}>
+                {isLoopSummary ? t('learn.pa.summary.loopTitle') : t('learn.pa.summary.songTitle')}
+              </p>
+              <h2 id="play-along-summary-title" class={styles.playAlongSummaryTitle}>
+                {isLoopSummary && loopSeconds
+                  ? t('learn.pa.summary.loopSubtitle', { seconds: loopSeconds })
+                  : t('learn.pa.summary.songSubtitle')}
+              </h2>
+            </div>
+            {props.streakExtended ? (
+              <span class={styles.playAlongSummaryStreak}>{t('learn.summary.streakBump')}</span>
+            ) : null}
+          </header>
+        )}
 
-        <div class={styles.playAlongSummaryGrid}>
-          <MetricCard
-            value={`${accuracyPct}%`}
-            label={t('learn.summary.accuracy')}
-            accent="accent"
-          />
-          <MetricCard value={String(hits)} label={t('learn.pa.summary.hits')} />
-          <MetricCard
-            value={String(props.summary.errors)}
-            label={t('learn.pa.summary.errors')}
-            tone="danger"
-          />
-          <MetricCard
-            value={String(props.summary.perfect)}
-            label={t('learn.pa.summary.perfect')}
-            tone="success"
-          />
-          <MetricCard value={String(props.summary.good)} label={t('learn.pa.summary.good')} />
-          <MetricCard value={`+${props.xpGained}`} label={t('learn.summary.xp')} accent="accent" />
-        </div>
+        {showMetrics ? (
+          <div class={styles.playAlongSummaryGrid}>
+            <MetricCard
+              value={`${accuracyPct}%`}
+              label={t('learn.summary.accuracy')}
+              accent="accent"
+            />
+            <MetricCard value={String(hits)} label={t('learn.pa.summary.hits')} />
+            <MetricCard
+              value={String(props.summary.errors)}
+              label={t('learn.pa.summary.errors')}
+              tone="danger"
+            />
+            <MetricCard
+              value={String(props.summary.perfect)}
+              label={t('learn.pa.summary.perfect')}
+              tone="success"
+            />
+            <MetricCard value={String(props.summary.good)} label={t('learn.pa.summary.good')} />
+            <MetricCard
+              value={`+${props.xpGained}`}
+              label={t('learn.summary.xp')}
+              accent="accent"
+            />
+          </div>
+        ) : null}
 
         <footer class={styles.playAlongSummaryFooter}>
           <button class={styles.playAlongSummaryBtn} type="button" onClick={cancelSummary}>
-            {t('learn.pa.summary.cancel')}
+            {showPracticeActionsOnly ? t('learn.pa.backToList') : t('learn.pa.summary.cancel')}
           </button>
           <button
             class={`${styles.playAlongSummaryBtn} ${styles.playAlongSummaryBtnPrimary}`}
@@ -100,7 +111,9 @@ function PlayAlongSummaryView(props: ViewProps) {
               props.onContinuePractice()
             }}
           >
-            {t('learn.pa.summary.continue')}
+            {showPracticeActionsOnly
+              ? t('learn.pa.summary.replay')
+              : t('learn.pa.summary.continue')}
           </button>
         </footer>
       </section>

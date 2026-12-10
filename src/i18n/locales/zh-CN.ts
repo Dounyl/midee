@@ -385,6 +385,8 @@ const zhCN: Messages = {
   'learn.pa.summary.cancel': '取消',
   'learn.pa.summary.continue': '继续练习',
   'learn.pa.summary.done': '完成',
+  'learn.pa.summary.replay': '重新播放',
+  'learn.pa.startCountdownBody': '{seconds} 秒后开始练习，先把手准备好。',
   'learn.pa.prompt.startTitle': '选择这次开始的模式',
   'learn.pa.prompt.startSubtitle': '进入 play-along 前，先选一下这次要用的引导模式。',
   'learn.pa.prompt.replayTitle': '选择下一轮循环的模式',

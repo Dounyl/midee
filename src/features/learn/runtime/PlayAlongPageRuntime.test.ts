@@ -18,6 +18,7 @@ const runnerState = {
     summary?: {
       kind: 'play-along'
       completionTarget: 'song-end' | 'loop-end'
+      guidedMode: 'demo' | 'practice'
       perfect: number
       good: number
       errors: number
@@ -466,6 +467,7 @@ describe('PlayAlongPageRuntime pending MIDI flow', () => {
       summary: {
         kind: 'play-along',
         completionTarget: 'song-end',
+        guidedMode: 'demo',
         perfect: 8,
         good: 2,
         errors: 1,
@@ -499,6 +501,7 @@ describe('PlayAlongPageRuntime pending MIDI flow', () => {
       summary: {
         kind: 'play-along',
         completionTarget: 'song-end',
+        guidedMode: 'demo',
         perfect: 0,
         good: 0,
         errors: 0,
@@ -536,6 +539,7 @@ describe('PlayAlongPageRuntime pending MIDI flow', () => {
       summary: {
         kind: 'play-along',
         completionTarget: 'loop-end',
+        guidedMode: 'demo',
         perfect: 6,
         good: 1,
         errors: 0,
@@ -581,6 +585,7 @@ describe('PlayAlongPageRuntime pending MIDI flow', () => {
       summary: {
         kind: 'play-along',
         completionTarget: 'song-end',
+        guidedMode: 'demo',
         perfect: 8,
         good: 2,
         errors: 1,
@@ -623,6 +628,7 @@ describe('PlayAlongPageRuntime pending MIDI flow', () => {
       summary: {
         kind: 'play-along',
         completionTarget: 'song-end',
+        guidedMode: 'demo',
         perfect: 8,
         good: 2,
         errors: 1,

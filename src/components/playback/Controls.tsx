@@ -34,6 +34,7 @@ import {
   TopStripView,
   ZOOM_DEFAULT,
 } from './ControlsView'
+import { wireScoreDragSeek } from './wireScoreDragSeek'
 
 const SKIP_SECONDS = 10
 
@@ -266,6 +267,7 @@ export const Controls = (props: ControlsProps, hooks?: ControlsInternalHooks) =>
   let lastFillPct = -1
   let hudWakeFn: (() => void) | undefined
   let hudTogglePinFn: (() => void) | undefined
+  let detachScoreDrag: (() => void) | null = null
 
   // Expose hooks for imperative API
   hooks?.onSetInstrumentLoading?.(setInstrumentLoading)
@@ -278,6 +280,26 @@ export const Controls = (props: ControlsProps, hooks?: ControlsInternalHooks) =>
   // Lifecycle: Setup subscriptions
   onMount(() => {
     const unsubs: Array<() => void> = []
+    detachScoreDrag = wireScoreDragSeek({
+      canvas: props.services.renderer.canvas,
+      getPixelsPerSecond: () => props.services.renderer.currentViewport.config.pixelsPerSecond,
+      getRollHeight: () => props.services.renderer.currentViewport.rollHeight,
+      getNowLineY: () => props.services.renderer.currentViewport.nowLineY,
+      getCurrentTime: () => clock.currentTime,
+      canSeekFromScoreDrag: () => isPlayRouteTarget(routeTarget()) && status() === 'paused',
+      seek: (time) => {
+        const from = clock.currentTime
+        const next = Math.max(0, Math.min(store.state.duration, time))
+        invalidateTimeCache()
+        clock.seek(next)
+        props.onSeek?.(next)
+        trackEvent('seeked', {
+          from_s: Math.round(from),
+          to_s: Math.round(next),
+          method: 'scrub',
+        })
+      },
+    })
 
     // Route changes
     unsubs.push(
@@ -426,6 +448,8 @@ export const Controls = (props: ControlsProps, hooks?: ControlsInternalHooks) =>
 
     // Cleanup
     onCleanup(() => {
+      detachScoreDrag?.()
+      detachScoreDrag = null
       unsubs.forEach((u) => {
         u()
       })

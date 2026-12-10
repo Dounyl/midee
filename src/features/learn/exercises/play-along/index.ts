@@ -1,4 +1,5 @@
 import { getContext } from 'tone'
+import { wireScoreDragSeek } from '@/components/playback/wireScoreDragSeek'
 import type { Exercise } from '@/features/learn/core/Exercise'
 import type { ExerciseContext } from '@/features/learn/core/ExerciseContext'
 import { defineExerciseDescriptor } from '@/features/learn/core/exerciseDescriptor'
@@ -13,14 +14,15 @@ import type { MidiFile } from '@/types/midi/types'
 import { DEFAULT_SPEED_PRESETS, PlayAlongEngine } from './engine'
 import { createPlayAlongHud, type PlayAlongHudOptions } from './hud'
 import { playAlongMeta } from './meta'
+import { createPlayAlongStartCountdown } from './PlayAlongStartCountdown'
 import {
   consumePlayAlongReplayState,
   readPlayAlongPreferences,
   writePlayAlongPreferences,
 } from './state'
-import { wireScoreDragSeek } from './wireScoreDragSeek'
 
 const PLAY_ALONG_LOOK_AHEAD_SEC = 0.005
+const PRACTICE_START_COUNTDOWN_SECONDS = 5
 
 export const playAlongDescriptor = defineExerciseDescriptor({
   ...playAlongMeta,
@@ -41,6 +43,8 @@ class PlayAlongExercise implements Exercise {
   private completionLoopRegion: LoopRegion | null = null
   private readonly initialPrefs = readPlayAlongPreferences()
   private readonly replayState = consumePlayAlongReplayState()
+  private startCountdown: ReturnType<typeof createPlayAlongStartCountdown> | null = null
+  private startCountdownActive = false
 
   constructor(private ctx: ExerciseContext) {
     this.engine = new PlayAlongEngine({
@@ -132,7 +136,7 @@ class PlayAlongExercise implements Exercise {
     )
     this.syncGuidedModePresentation()
     if (this.replayState?.autoplay !== false) {
-      this.engine.play()
+      this.beginAutoplay()
     }
     this.harness.attachKeys()
   }
@@ -141,6 +145,7 @@ class PlayAlongExercise implements Exercise {
     this.harness.detachKeys()
     this.detachScoreDrag?.()
     this.detachScoreDrag = null
+    this.dismissStartCountdown()
     for (const off of this.unsubs) off()
     this.unsubs = []
     this.ctx.services.renderer.setPracticeHints(null, null)
@@ -157,21 +162,23 @@ class PlayAlongExercise implements Exercise {
 
   unmount(): void {
     this.harness.unmountHud()
+    this.dismissStartCountdown()
     this.ctx.overlay.drawLoopBand(null)
     this.ctx.services.renderer.setPracticeHints(null, null)
   }
 
   onNoteOn(evt: BusNoteEvent): void {
+    if (this.startCountdownActive) return
     const kind = this.engine.onNoteOn(evt)
     if (kind === 'advanced') {
       this.ctx.log.hit(evt.pitch)
-      if (this.shouldRenderPracticeFeedback(evt.pitch)) this.emitPracticeSuccessFeedback(evt.pitch)
     } else if (kind === 'rejected') {
       this.ctx.log.error()
     }
   }
 
   onNoteOff(evt: BusNoteEvent): void {
+    if (this.startCountdownActive) return
     this.engine.onNoteOff(evt)
   }
 
@@ -205,6 +212,7 @@ class PlayAlongExercise implements Exercise {
       result.summary = {
         kind: 'play-along',
         completionTarget: this.completionTarget,
+        guidedMode: this.engine.state.guidedMode,
         perfect: this.engine.state.perfect,
         good: this.engine.state.good,
         errors: this.engine.state.errors,
@@ -264,30 +272,30 @@ class PlayAlongExercise implements Exercise {
     this.engine.setSpeedPreset(this.initialPrefs.speedPct)
   }
 
-  private emitPracticeSuccessFeedback(pitch: number): void {
-    if (this.engine.state.guidedMode !== 'practice') return
-    const viewport = this.ctx.services.renderer.currentViewport
-    const color = 0xfbd38d
-    this.ctx.overlay.pulseTargetZone(color)
-    this.ctx.services.renderer.burstParticleAt(pitch, { force: true })
-    this.ctx.overlay.practiceSuccessBurst(viewport.config.canvasWidth / 2, viewport.nowLineY, color)
+  private beginAutoplay(): void {
+    if (this.engine.state.guidedMode !== 'practice') {
+      this.engine.play()
+      return
+    }
+    this.dismissStartCountdown()
+    this.startCountdownActive = true
+    const countdown = createPlayAlongStartCountdown({
+      seconds: PRACTICE_START_COUNTDOWN_SECONDS,
+      onComplete: () => {
+        if (this.startCountdown !== countdown) return
+        this.startCountdown = null
+        this.startCountdownActive = false
+        this.engine.play()
+      },
+    })
+    this.startCountdown = countdown
+    countdown.show(this.ctx.host)
   }
 
-  private shouldRenderPracticeFeedback(pitch: number): boolean {
-    if (this.engine.state.guidedMode !== 'practice') return false
-    const midi = this.ctx.learnState.state.loadedMidi
-    if (!midi) return false
-    const currentTime = this.ctx.services.clock.currentTime
-    const practiceTrackIds = resolvePracticeTrackIdsForFeedback(midi, this.engine.state.hand)
-    for (const track of midi.tracks) {
-      if (track.isDrum) continue
-      if (practiceTrackIds !== null && !practiceTrackIds.has(track.id)) continue
-      for (const note of track.notes) {
-        if (note.pitch !== pitch) continue
-        if (note.time <= currentTime && currentTime <= note.time + note.duration) return true
-      }
-    }
-    return false
+  private dismissStartCountdown(): void {
+    this.startCountdownActive = false
+    this.startCountdown?.dismiss()
+    this.startCountdown = null
   }
 
   private syncGuidedModePresentation(): void {
@@ -321,21 +329,4 @@ class PlayAlongExercise implements Exercise {
     this.completionLoopRegion = target === 'loop-end' ? this.engine.state.loopRegion : null
     queueMicrotask(() => this.ctx.onClose('completed'))
   }
-}
-
-function resolvePracticeTrackIdsForFeedback(
-  midi: MidiFile,
-  hand: 'left' | 'right' | 'both',
-): ReadonlySet<string> | null {
-  if (hand === 'both') return null
-  const ids = midi.tracks
-    .filter((track) => {
-      if (track.isDrum || track.notes.length === 0) return false
-      let sum = 0
-      for (const note of track.notes) sum += note.pitch
-      const avg = sum / track.notes.length
-      return hand === 'left' ? avg < 60 : avg >= 60
-    })
-    .map((track) => track.id)
-  return new Set(ids)
 }

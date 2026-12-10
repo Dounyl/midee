@@ -217,7 +217,7 @@ export function FloatingHud(props: FloatingHudProps) {
     dragRafId = requestAnimationFrame(flushPendingOffset)
   }
 
-  function onPointerUp(): void {
+  function stopDragging(): void {
     if (!dragging()) return
     if (dragRafId !== null) {
       cancelAnimationFrame(dragRafId)
@@ -226,8 +226,17 @@ export function FloatingHud(props: FloatingHudProps) {
     setDragging(false)
     document.removeEventListener('pointermove', onPointerMove)
     document.removeEventListener('pointerup', onPointerUp)
+    document.removeEventListener('pointercancel', onPointerCancel)
     saveOffset(props.storageKey, { x: offsetX, y: offsetY })
     props.onHasDragged?.()
+  }
+
+  function onPointerUp(): void {
+    stopDragging()
+  }
+
+  function onPointerCancel(): void {
+    stopDragging()
   }
 
   function startDrag(e: PointerEvent): void {
@@ -238,9 +247,17 @@ export function FloatingHud(props: FloatingHudProps) {
     dragOriginY = offsetY
     pendingOffsetX = offsetX
     pendingOffsetY = offsetY
+    ;(e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId)
     setDragging(true)
     document.addEventListener('pointermove', onPointerMove)
     document.addEventListener('pointerup', onPointerUp)
+    document.addEventListener('pointercancel', onPointerCancel)
+  }
+
+  function onHandlePointerDown(e: PointerEvent): void {
+    const target = e.target as Element | null
+    if (target?.closest('.float-hud__pin')) return
+    startDrag(e)
   }
 
   // ── Pin ──────────────────────────────────────────────────────────────────
@@ -304,6 +321,7 @@ export function FloatingHud(props: FloatingHudProps) {
     window.removeEventListener('resize', onResize)
     document.removeEventListener('pointermove', onPointerMove)
     document.removeEventListener('pointerup', onPointerUp)
+    document.removeEventListener('pointercancel', onPointerCancel)
     if (dragRafId !== null) cancelAnimationFrame(dragRafId)
     topStripObserver?.disconnect()
     hudResizeObserver?.disconnect()
@@ -343,14 +361,13 @@ export function FloatingHud(props: FloatingHudProps) {
       onPointerMove={wake}
     >
       {/* Drag handle + pin — always leftmost */}
-      <div class="float-hud__handle">
+      <div class="float-hud__handle" onPointerDown={onHandlePointerDown}>
         <button
           class="hud-drag-handle float-hud__drag"
           id={props.dragBtnId}
           type="button"
           aria-label={t('hud.aria.drag')}
           data-tip={t('hud.drag')}
-          onPointerDown={(e) => startDrag(e)}
           innerHTML={icons.grip(10)}
         />
         <button
